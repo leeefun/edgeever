@@ -15,6 +15,8 @@ import {
   parseNoteProseQuoteStyle,
   type NoteProsePaletteColors,
   type NoteProseStylePreferences,
+  detectPublishImageMimeType,
+  isPublishImageMimeType,
 } from "@edgeever/shared";
 import katex from "katex";
 import "katex/contrib/mhchem";
@@ -26,6 +28,7 @@ import { renderThemedMermaidSvg } from "@/lib/mermaid-renderer";
 import { normalizeMermaidSvgForViewer } from "@/lib/mermaid-svg";
 import { copyHtmlToClipboard } from "@/lib/clipboard";
 import { parseCustomCssToStyles } from "@/lib/css-sandbox";
+import { deriveChapterCardLabels, splitCoverTitle } from "@/lib/magazine-header";
 import { readNoteCoverTags } from "@/lib/note-cover-tags";
 import { readNoteProseStylePreference } from "@/lib/note-prose-style-preference";
 import { createConfiguredPublishImageUploader, PublishImageError } from "@/lib/publish-image-host";
@@ -189,7 +192,16 @@ const applyLegacyWeChatStyles = (
   if (proseStyle.showMagazineCover) {
     root.querySelectorAll<HTMLElement>("h1").forEach((heading) => {
       if (heading.querySelector("[data-ee-cover-card]")) return;
-      const titleHtml = heading.innerHTML;
+      const hasInlineMarkup = heading.children.length > 0;
+      const split = hasInlineMarkup ? null : splitCoverTitle(heading.textContent || "");
+      const titleHtml = split
+        ? [
+            `<span data-ee-publish-chrome="true">${escapeHtmlAttribute(split.primary)}</span>`,
+            split.highlight
+              ? `<span data-ee-publish-chrome="true" style="color: ${colors ? accent : "#6b7280"};">${escapeHtmlAttribute(split.highlight)}</span>`
+              : "",
+          ].join("")
+        : heading.innerHTML;
       heading.style.cssText = `margin: 0 0 28px; padding: 0; background: #ffffff; border: 1.5px solid ${divider}; border-radius: 20px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06);`;
       heading.innerHTML = [
         `<section data-ee-publish-chrome="true" data-ee-cover-card="true" style="padding: 28px 24px 22px;">`,
@@ -214,13 +226,11 @@ const applyLegacyWeChatStyles = (
       toc.setAttribute("data-ee-toc-cards", "true");
       toc.style.cssText = "margin: 0 0 28px;";
       const cardsHtml = h2ListForToc.map((heading, index) => {
-        const num = String(index + 1).padStart(2, "0");
-        const rawText = (heading.textContent || "")
-          .replace(/^\s*(?:第[一二三四五六七八九十百\d]+[章节部分篇]\s*[：:·.\s]*|\d+\s*[.、·:：]\s*|[一二三四五六七八九十]+\s*[、.．]\s*)/u, "")
-          .trim();
-        const shortTitle = escapeHtmlAttribute(rawText.slice(0, 6) || `章节 ${num}`);
-        const subTitle = escapeHtmlAttribute(rawText.length > 6 ? rawText.slice(6, 18) : `PART ${num}`);
-        const isHighlighted = index < h2ListForToc.length - 1 || h2ListForToc.length === 2 && index === 0;
+        const labels = deriveChapterCardLabels(heading.textContent || "", index);
+        const num = labels.num;
+        const shortTitle = escapeHtmlAttribute(labels.shortTitle);
+        const subTitle = escapeHtmlAttribute(labels.subTitle);
+        const isHighlighted = index < h2ListForToc.length - 1 || (h2ListForToc.length === 2 && index === 0);
         const useAccentGradient = isHighlighted && Boolean(colors);
         if (useAccentGradient) {
           return [
@@ -392,11 +402,12 @@ const rasterizeBlob = async (blob: Blob) => {
   }
 };
 
-const convertImageToPng = async (blob: Blob) => {
-  if (blob.type.toLowerCase() === "image/png" || blob.type.toLowerCase() === "image/jpeg") {
-    return blob;
-  }
-
+const preparePublishImage = async (blob: Blob) => {
+  // Preserve raster containers byte-for-byte, including every animation frame.
+  // Sniff headers too: resource endpoints may return a generic content type.
+  const mime = detectPublishImageMimeType(new Uint8Array(await blob.slice(0, 256).arrayBuffer()));
+  if (mime) return blob.type === mime ? blob : new Blob([blob], { type: mime });
+  if (isPublishImageMimeType(blob.type.toLowerCase())) throw new Error("Image bytes do not match their format");
   return rasterizeBlob(blob);
 };
 
@@ -559,17 +570,6 @@ const embedMermaidForWeChat = async (
 const isContentImage = (image: HTMLImageElement) =>
   Boolean(image.getAttribute("src")?.trim()) && !image.classList.contains("ProseMirror-separator");
 
-const findOriginalImage = (source: string, originals: HTMLImageElement[]) => {
-  const match = originals.find((image) => image.getAttribute("src") === source || image.currentSrc === source);
-  if (match) return match;
-  try {
-    const resolved = new URL(source, window.location.href).href;
-    return originals.find((image) => image.src === resolved) ?? null;
-  } catch {
-    return null;
-  }
-};
-
 export const loadPublishImage = async (source: string) => {
   const normalized = toApiResourceUrl(source);
   const base = getConfiguredDesktopApiBaseUrl() || window.location.origin;
@@ -581,16 +581,14 @@ export const loadPublishImage = async (source: string) => {
     ? await api.getResourceResponse(`${url.pathname}${url.search}`)
     : await fetch(url.href, { credentials: "same-origin" });
   if (!response.ok) throw new Error(`Could not fetch image (${response.status})`);
-  return convertImageToPng(await response.blob());
+  return preparePublishImage(await response.blob());
 };
 
 export const embedImagesForWeChat = async (
   root: HTMLElement,
-  originalImages: HTMLImageElement[] = [],
   uploadImage = createConfiguredPublishImageUploader(),
 ) => {
   const images = Array.from(root.querySelectorAll<HTMLImageElement>("img")).filter(isContentImage);
-  const originals = originalImages.filter(isContentImage);
   const loaded = new Map<string, Promise<Blob>>();
   for (const image of images) {
     // Formula images carry native Zhihu math metadata; retain that editable path.
@@ -600,13 +598,9 @@ export const embedImagesForWeChat = async (
     try {
       let blob = loaded.get(source);
       if (!blob) {
-        blob = loadPublishImage(source).catch(async (error) => {
-          // A displayed image may remain available when its remote host denies
-          // fetch/CORS. Canvas is usable only when the browser permits reading it.
-          const original = findOriginalImage(source, originals);
-          if (!original) throw error;
-          return rasterizeImageElement(original);
-        });
+        // Never substitute a canvas snapshot when original bytes are unavailable:
+        // that would silently flatten animations to their first frame.
+        blob = loadPublishImage(source);
         loaded.set(source, blob);
       }
       image.setAttribute("src", await uploadImage(await blob));
@@ -626,31 +620,17 @@ const convertImageGalleriesForWeChat = (root: HTMLElement) => {
     );
     if (images.length < 2) return;
 
-    const layout = gallery.getAttribute("data-image-gallery-layout");
-    let columns = Math.min(images.length, 3);
-    if (layout === "1") {
-      columns = 1;
-    } else if (layout === "2" || (layout !== "3" && images.length === 4)) {
-      columns = 2;
-    } else if (layout === "3") {
-      columns = 3;
-    }
-    const table = document.createElement("table");
-    table.setAttribute("role", "presentation");
-    table.style.cssText = "width: 100%; margin: 1em 0; border: 0; border-collapse: separate; border-spacing: 6px; table-layout: fixed;";
-    const body = document.createElement("tbody");
-
-    images.forEach((image, index) => {
-      if (index % columns === 0) body.appendChild(document.createElement("tr"));
-      const cell = document.createElement("td");
-      cell.style.cssText = `width: ${100 / columns}%; border: 0; padding: 0; vertical-align: middle;`;
-      image.style.cssText = "display: block; width: 100%; height: auto; max-height: 18em; margin: 0; border-radius: 6px; object-fit: cover;";
-      cell.appendChild(image);
-      body.lastElementChild?.appendChild(cell);
+    // Zhihu imports only the first image from a presentation table. Publish
+    // each original separately so neither images nor animation frames disappear.
+    const fragment = document.createDocumentFragment();
+    images.forEach((image) => {
+      const paragraph = document.createElement("p");
+      paragraph.style.cssText = "margin: 1em 0; text-align: center;";
+      image.style.cssText = "display: inline-block; max-width: 100%; height: auto; margin: 0; border-radius: 6px;";
+      paragraph.appendChild(image);
+      fragment.appendChild(paragraph);
     });
-
-    table.appendChild(body);
-    gallery.replaceWith(table);
+    gallery.replaceWith(fragment);
   });
 };
 
@@ -1323,9 +1303,8 @@ export const buildWeChatClipboardHtml = async (editor: Editor) => {
   const uploadImage = createConfiguredPublishImageUploader();
   await rasterizeMathForWeChat(container);
   await embedMermaidForWeChat(container, editor, uploadImage);
-  const originalImages = Array.from(editor.view.dom.querySelectorAll<HTMLImageElement>("img")).filter(isContentImage);
   await rasterizePublishOrnamentsForWeChat(container);
-  await embedImagesForWeChat(container, originalImages, uploadImage);
+  await embedImagesForWeChat(container, uploadImage);
   return container.outerHTML;
 };
 
@@ -1338,7 +1317,7 @@ export const buildMarkdownWeChatHtml = async (markdown: string) => {
   await rasterizeMathForWeChat(container);
   await embedMermaidForWeChat(container, undefined, uploadImage);
   await rasterizePublishOrnamentsForWeChat(container);
-  await embedImagesForWeChat(container, [], uploadImage);
+  await embedImagesForWeChat(container, uploadImage);
   return { html: container.outerHTML, text: container.textContent ?? "" };
 };
 
