@@ -30,7 +30,9 @@ import {
   RotateCcw,
   FileText,
   PenTool,
+  Upload,
   Workflow,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -50,7 +52,6 @@ import { formatTransferBytes } from "@/lib/desktop-resources";
 import type { StagedUploadProgress } from "@/lib/desktop-sync";
 import { cn } from "@/lib/utils";
 import { useShowDescendantNotesPreference } from "@/lib/descendant-notes-preference";
-import { BETA_BADGE_CLASSNAME } from "@/lib/workspace-ui";
 import type { Notebook, AuthUser, NoteCreateKind } from "@edgeever/shared";
 import type { NotebookDropPosition, NotebookSortMode } from "@/lib/app-helpers";
 import type { SyncQueueSummary } from "@/lib/sync-queue";
@@ -319,9 +320,11 @@ const SidebarRailButton = ({
 const CreateMemoTypeItems = ({
   onCreateMemo,
   onOpenTemplates,
+  onOpenImport,
 }: {
   onCreateMemo: (kind?: NoteCreateKind) => void;
   onOpenTemplates?: () => void;
+  onOpenImport?: () => void;
 }) => {
   const { t } = useTranslation();
 
@@ -354,19 +357,26 @@ const CreateMemoTypeItems = ({
       <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("whiteboard")}>
         <PenTool className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{t("whiteboard.menuLabel")}</span>
-        <span className={BETA_BADGE_CLASSNAME}>Beta</span>
       </DropdownMenuItem>
       <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("table")}>
         <Table2 className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{t("structuredTable.name")}</span>
       </DropdownMenuItem>
-      {onOpenTemplates && (
+      {(onOpenTemplates || onOpenImport) && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={onOpenTemplates}>
-            <LayoutTemplate className="h-4 w-4 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{t("templates.useTemplate")}</span>
-          </DropdownMenuItem>
+          {onOpenTemplates && (
+            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={onOpenTemplates}>
+              <LayoutTemplate className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{t("templates.useTemplate")}</span>
+            </DropdownMenuItem>
+          )}
+          {onOpenImport && (
+            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={onOpenImport}>
+              <Upload className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{t("noteImport.importNotes")}</span>
+            </DropdownMenuItem>
+          )}
         </>
       )}
     </>
@@ -560,9 +570,12 @@ export const NotebookPane = ({
   onMoveNotebook,
   onMoveMemos,
   onBackToList,
+  onOpenSharedWithMe,
+  showSharedWithMe = false,
   onOpenTags,
   onOpenAssets,
   onOpenTemplates,
+  onOpenImport,
   pluginHost,
   onOpenPluginManager,
   onOpenTrash,
@@ -596,9 +609,12 @@ export const NotebookPane = ({
   onMoveNotebook: (notebookId: string, targetNotebookId: string, position: NotebookDropPosition) => void;
   onMoveMemos: (memoIds: string[], targetNotebookId: string) => void;
   onBackToList: () => void;
+  onOpenSharedWithMe?: () => void;
+  showSharedWithMe?: boolean;
   onOpenTags: () => void;
   onOpenAssets: () => void;
   onOpenTemplates: () => void;
+  onOpenImport?: () => void;
   pluginHost: EdgeEverPluginHost;
   onOpenPluginManager: () => void;
   onOpenTrash: () => void;
@@ -853,7 +869,11 @@ export const NotebookPane = ({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" sideOffset={8} className="w-60">
-              <CreateMemoTypeItems onCreateMemo={onCreateMemo} onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined} />
+              <CreateMemoTypeItems
+                onCreateMemo={onCreateMemo}
+                onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined}
+                onOpenImport={onOpenImport}
+              />
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -878,6 +898,14 @@ export const NotebookPane = ({
             label={t("notebookPane.allMemos")}
             onClick={onBackToList}
           />
+          {showSharedWithMe && onOpenSharedWithMe ? (
+            <SidebarNavButton
+              active={view === "shared"}
+              icon={<Users className="h-4 w-4" />}
+              label={t("notebookPane.sharedWithMe")}
+              onClick={onOpenSharedWithMe}
+            />
+          ) : null}
           {(demoMode || (import.meta.env.DEV && typeof __EDGEEVER_DEVELOPMENT_PROFILE__ !== "undefined" && __EDGEEVER_DEVELOPMENT_PROFILE__ === "local")) && onResetDemo && (
             <SidebarNavButton
               tone="warning"
@@ -1010,7 +1038,11 @@ export const NotebookPane = ({
                   <TooltipContent side="right">{t("diagram.createType")}</TooltipContent>
                 </Tooltip>
                 <DropdownMenuContent align="start" side="right" sideOffset={8} className="w-60">
-                  <CreateMemoTypeItems onCreateMemo={onCreateMemo} onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined} />
+                  <CreateMemoTypeItems
+                    onCreateMemo={onCreateMemo}
+                    onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined}
+                    onOpenImport={onOpenImport}
+                  />
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -1022,6 +1054,14 @@ export const NotebookPane = ({
                 label={t("notebookPane.allMemos")}
                 onClick={onBackToList}
               />
+              {showSharedWithMe && onOpenSharedWithMe ? (
+                <SidebarRailButton
+                  active={view === "shared"}
+                  icon={<Users className="h-4 w-4" />}
+                  label={t("notebookPane.sharedWithMe")}
+                  onClick={onOpenSharedWithMe}
+                />
+              ) : null}
               <SidebarRailButton
                 active={view === "notebook" && selectedNotebookId !== null}
                 icon={<NotebookIcon className="h-4 w-4" />}

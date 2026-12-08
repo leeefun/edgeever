@@ -1,4 +1,4 @@
-import { noteImportEs } from "./note-import";
+import { noteImportEs } from "./note-import/es";
 import { memoTemplateSeedTranslations } from "../memo-template-seeds";
 
 // Shared by the PWA and native mobile clients.
@@ -652,6 +652,7 @@ export const es = {
     "close": "Cerrar",
     "cancel": "Cancelar",
     "save": "Guardar",
+    "edit": "Editar",
     "delete": "Eliminar",
     "loading": "Cargando",
     "back": "Volver",
@@ -799,6 +800,7 @@ export const es = {
       "saving": "Guardando",
       "saved": "Formulario guardado",
       "needField": "Elige al menos un campo",
+      "demoDisabled": "Los formularios públicos están desactivados en el entorno de demostración.",
       "closed": "Este formulario está cerrado",
       "full": "Este formulario ya no acepta más respuestas",
       "submitted": "Enviado",
@@ -1127,6 +1129,7 @@ export const es = {
     }
   },
   "notebookPane": {
+    sharedWithMe: "Compartido conmigo",
     "notebooks": "Libretas",
     "workspaceFallback": "Espacio de trabajo de notas Edge",
     "backToList": "Volver a la lista de notas",
@@ -1345,6 +1348,7 @@ export const es = {
       }
     },
     "imageCompressionTitle": "Comprimir imágenes de notas",
+    "imageCompressionDescription": "Convierte imágenes grandes a WebP antes de subirlas, conservando el ancho de capturas largas y omitiendo imágenes pequeñas o animadas. Desactívalo para conservar siempre los originales.",
     "imageCompressionAria": "Comprimir imágenes de notas",
     "showDescendantNotesTitle": "Mostrar notas de subcuadernos",
     "showDescendantNotesAria": "Mostrar notas de subcuadernos en los cuadernos superiores",
@@ -1352,6 +1356,12 @@ export const es = {
       "title": "Abrir al iniciar sesión",
       "aria": "Iniciar EdgeEver al arrancar el sistema",
       "requiresApproval": "Permite EdgeEver en los Ajustes del Sistema para completar la activación.",
+      "saveFailed": "No se pudo guardar esta configuración."
+    },
+    "menuBar": {
+      "title": "Ocultar barra de menú automáticamente",
+      "description": "Oculta la barra de menú de la ventana de forma predeterminada. Usa el atajo de barra de menú (Alt + 0 por defecto) para mostrarla u ocultarla.",
+      "aria": "Ocultar automáticamente la barra de menú de la ventana",
       "saveFailed": "No se pudo guardar esta configuración."
     },
     "spellcheckTitle": "Subrayar errores ortográficos",
@@ -2200,7 +2210,7 @@ export const es = {
       "builtin": "Agente integrado",
       "builtinHint": "Usa los servicios de modelos y herramientas configurados abajo.",
       "local": "Agente local (ACP)",
-      "localHint": "Se conecta a un agente local mediante ACP y otorga automáticamente acceso de lectura y escritura a las notas de la cuenta actual.",
+      "localHint": "Se conecta a un agente local mediante ACP, otorga acceso de lectura y escritura a las notas de la cuenta actual y también impulsa la generación con IA de los plugins de escritorio.",
       "adapter": "Agente",
       "codex": "Codex",
       "antigravity": "Antigravity",
@@ -2242,6 +2252,11 @@ export const es = {
       "openClawNotFound": "CLI de OpenClaw no encontrado",
       "openClawMissingHint": "Instala el CLI de OpenClaw e inicia su Gateway, luego comprueba la conexión.",
       "openClawNoteAccessHint": "Para acceder a las notas, configura EdgeEver MCP en OpenClaw Gateway y confirma la instancia y la cuenta.",
+      "openCode": "OpenCode",
+      "openCodeNotFound": "No se encontró el CLI de opencode",
+      "openCodeMissingHint": "opencode incluye ACP de forma nativa. Instala primero opencode (v0.15.10 o superior); EdgeEver usa el comando opencode local, sin necesidad de descargar un adaptador aparte.",
+      "openCodeCredentialsRequired": "Sesión no iniciada / faltan credenciales",
+      "openCodeLoginHint": "Ejecuta opencode auth login en tu terminal para iniciar sesión con tu proveedor de modelos y vuelve a comprobar la conexión.",
       "hermesAgentNotFound": "CLI de Hermes Agent no encontrado",
       "hermesAgentMissingHint": "Instala Hermes Agent con su complemento ACP y asegúrate de que hermes acp --check funcione correctamente.",
       "hermesAgentSetupHint": "Configura un proveedor de modelos e inicia sesión a través de Hermes (por ejemplo, ejecuta hermes model), luego vuelve a comprobar la conexión.",
@@ -2359,7 +2374,6 @@ export const es = {
     "imageBuildSource": "Origen de compilación de la imagen",
     "containerImageSources": {
       "official-ghcr": "GitHub Container Registry (GHCR)",
-      "official-cn-mirror": "Espejo oficial de China continental",
       "custom": "Imagen personalizada",
       "unknown": "Desconocido"
     },
@@ -2737,6 +2751,9 @@ export const es = {
       "toggleSidebar": {
         "label": "Mostrar/ocultar barra lateral"
       },
+      "toggleMenuBar": {
+        "label": "Mostrar/ocultar barra de menú"
+      },
       "focusTitle": {
         "label": "Enfocar título de la nota"
       },
@@ -2909,6 +2926,7 @@ export const es = {
     "title": "Gestor de archivos adjuntos",
     "fileCount": "{{count}} archivos",
     "imageCount": "{{count}} imágenes",
+    "showingRecentCount": "Mostrando los últimos {{count}}",
     "filters": {
       "all": "Todos",
       "image": "Imágenes",
@@ -3371,6 +3389,7 @@ export const es = {
     "publishImageAddressFailed": "El alojamiento de imágenes debe ser accesible desde Internet. Las plataformas de publicación no pueden leer direcciones locales o privadas.",
     "publishImageUploadFailed": "No se pudo cargar o subir la imagen. Comprueba la imagen y su alojamiento y vuelve a copiar.",
     "publishImageRenderFailed": "No se pudo renderizar el diagrama. Comprueba el código Mermaid y vuelve a copiar.",
+    "publishImageDemoDisabled": "El alojamiento público integrado de imágenes está desactivado en el entorno de demostración.",
     "outline": "Esquema",
     "showOutline": "Mostrar esquema",
     "hideOutline": "Ocultar esquema",
@@ -3448,6 +3467,25 @@ export const es = {
     "homepageSelected": "Página de inicio seleccionada"
   },
   "sharing": {
+    publicTab: "Enlace público",
+    internalTab: "Compartir con usuarios",
+    internalTitle: "Uso compartido interno de solo lectura",
+    internalMemoHint: "Los usuarios seleccionados en esta instancia pueden ver esta nota y sus adjuntos en modo solo lectura.",
+    internalNotebookHint: "Los usuarios seleccionados en esta instancia pueden ver este cuaderno (incluidos subcuadernos) y sus notas en modo solo lectura.",
+    internalSearchPlaceholder: "Buscar usuario o nombre visible",
+    internalAddAction: "Compartir",
+    internalNoRecipients: "No hay otros usuarios activos disponibles para compartir.",
+    internalNoMatches: "No se encontraron usuarios coincidentes.",
+    internalSharedUsersTitle: "Compartido con",
+    internalEmpty: "Aún no se ha compartido con ningún usuario.",
+    internalReadOnlyBadge: "Solo lectura",
+    internalRevoke: "Quitar",
+    internalShareFailed: "No se pudo actualizar el uso compartido interno. Inténtalo de nuevo.",
+    sharedWithMeEmpty: "Todavía no se te ha compartido ninguna nota.",
+    sharedWithMeOffline: "\"Compartido conmigo\" solo está disponible en línea en modo de solo lectura.",
+    sharedWithMeOwner: "De {{owner}}",
+    sharedWithMeReadOnlyHint: "Nota compartida en modo solo lectura. La edición y la sincronización sin conexión están desactivadas.",
+    sharedWithMeNotebooksAll: "Todo",
     "individual": "Enlace individual de la nota",
     "createIndividual": "Crear enlace individual de la nota",
     "qrCode": "Código QR",
@@ -3554,7 +3592,9 @@ export const es = {
     "passwordRateLimited": "Demasiados intentos. Inténtalo de nuevo más tarde.",
     "showUpdatedAt": "Mostrar fecha de última actualización",
     "showBranding": "Mostrar distintivo de EdgeEver",
-    "publishedWith": "Publicado con EdgeEver",
+    "publishedWith": "Impulsado por EdgeEver",
+    "independentHostingNotice": "El contenido es alojado de forma independiente por este sitio",
+    "demoDisabled": "El uso compartido público está desactivado en el entorno de demostración.",
     "readOnly": "Compartido de solo lectura",
     "publicLoading": "Cargando nota compartida",
     "publicUpdated": "Actualizada {{time}}",
@@ -3623,6 +3663,9 @@ export const es = {
     "codeBlock": "Bloque de código",
     "copyCode": "Copiar código",
     "copyCodeLineHint": "{{shortcut}} copia la línea actual",
+    "codeBlockActions": "Acciones del bloque de código",
+    "syncCodeLanguageAll": "Aplicar idioma a todos los bloques de código",
+    "syncCodeLanguagePlaintext": "Aplicar idioma solo a los bloques de texto plano",
     "codeCopied": "Copiado",
     "codeCopyFailed": "Error al copiar",
     "codeLanguage": "Lenguaje de programación",
@@ -3875,6 +3918,11 @@ export const es = {
     "resetPassword": "Restablecer contraseña",
     "resetTitle": "Restablecer contraseña de {{username}}",
     "resetDescription": "Las demás sesiones de esta cuenta se revocarán tras el restablecimiento.",
+    "deleteTitle": "Eliminar miembro {{username}}",
+    "deleteDescription": "Al eliminar esta cuenta se revocarán de inmediato todas sus sesiones y se borrarán de forma permanente su espacio de trabajo personal, notas, libretas, etiquetas, elementos compartidos y archivos adjuntos. Esta acción no se puede deshacer.",
+    "deleteConfirmAction": "Eliminar cuenta permanentemente",
+    "deleting": "Eliminando...",
+    "deleteFailed": "No se pudo eliminar la cuenta del miembro. Inténtalo de nuevo.",
     "enabled": "Habilitado",
     "disabled": "Deshabilitado",
     "failed": "Error en la operación de la cuenta. Comprueba los datos e inténtalo de nuevo.",
