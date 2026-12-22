@@ -218,15 +218,25 @@ describe("extension manifests", () => {
       "color.background": "#ffffff",
       "color.surface": "#ffffff",
       "color.text": "#cccccc",
+      "color.sidebar": "#1d1a33",
+      "color.sidebarText": "#2b2747",
+      "color.sidebarTextMuted": "#332e52",
+      "color.activityBar": "#171429",
       "color.accent": "#22c55e",
       "color.accentForeground": "#ffffff",
+      "color.createMemoButton": "#fef08a",
+      "color.createMemoButtonForeground": "#ffffff",
       "color.codeBlockBackground": "#1e293b",
       "color.codeBlockText": "#f8fafc",
     });
     expect(warnings.map((item) => item.pair)).toEqual([
       "text-on-background",
       "text-on-surface",
+      "sidebarText-on-sidebar",
+      "sidebarTextMuted-on-sidebar",
+      "sidebarText-on-activityBar",
       "accentForeground-on-accent",
+      "createMemoButtonForeground-on-createMemoButton",
     ]);
   });
 
@@ -278,6 +288,23 @@ describe("extension manifests", () => {
       entry: "./main.js",
       permissions: ["network", "network:public"],
     })).toMatchObject({ permissions: ["network", "network:public"] });
+  });
+
+  test("allows local AI agent session read permission", () => {
+    expect(parseExtensionManifest({
+      type: "plugin",
+      id: "org.edgeever.plugins.ai-memory",
+      name: "AI Memory",
+      version: "0.1.0",
+      apiVersion: "2",
+      settingsUi: "host",
+      entry: "./main.js",
+      platforms: ["desktop"],
+      permissions: ["agent-sessions:read", "ai:generate", "schedules"],
+    })).toMatchObject({
+      platforms: ["desktop"],
+      permissions: ["agent-sessions:read", "ai:generate", "schedules"],
+    });
   });
 
   test("normalizes a host-rendered plugin settings schema", () => {
