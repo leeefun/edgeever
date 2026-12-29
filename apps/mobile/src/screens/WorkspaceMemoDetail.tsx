@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getTableViews, parseDiagramDocument, parseTableDocument, type TiptapDoc } from "@edgeever/shared/mobile-native";
 import * as Clipboard from "expo-clipboard";
 import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from "react-native";
+import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityIndicator, Pencil, X } from "../components/icons";
+import { ActivityIndicator, MoreHorizontal, Pencil, X } from "../components/icons";
 import { Alert, Pressable, Text } from "../components/LocalizedText";
 import LocalTiptapEditor from "../components/LocalTiptapEditor";
 import type { LocalTiptapEditorRef } from "../components/local-tiptap/types";
@@ -31,6 +32,7 @@ import {
   type MobileResourceTransferHooks,
 } from "../lib/mobile-attachments";
 import { formatMobileCopy, getMobileCatalog, localizeUntitledMemoTitle, useMobileLocale } from "../lib/mobile-locale";
+import { loadMobileVideoThumbnailDataUrl } from "../lib/mobile-video-thumbnail";
 import {
   createOnceProtectedResourceFailureNotifier,
   loadProtectedResourceDataUrl,
@@ -285,6 +287,13 @@ export const MemoDetailModal = ({
     });
   }, [client, imageLoadFailureNotifier, session?.baseUrl, session?.token]);
 
+  const loadViewerVideoThumbnail = useCallback((targetJson: string) => {
+    return loadMobileVideoThumbnailDataUrl(client, targetJson, {
+      baseUrl: session?.baseUrl ?? baseUrl,
+      token: session?.token,
+    });
+  }, [baseUrl, client, session?.baseUrl, session?.token]);
+
   const onResourcePress = useCallback(async (targetJson: string) => {
     const target = parseMobileResourceTargetJson(targetJson);
     if (target) {
@@ -464,6 +473,7 @@ export const MemoDetailModal = ({
               headerTitleStyle={detailLayoutStyles.headerTitle}
               isEditing={isEditing}
               isSaving={isSaving}
+              isStructuredTable={isStructuredTable}
               isVisualDiagram={isVisualDiagram}
               locksRichTextEdit={locksRichTextEdit}
               memo={memo}
@@ -497,7 +507,7 @@ export const MemoDetailModal = ({
 
             {isLoading ? (
               <View style={styles.centerState}>
-                <ActivityIndicator color="#0f172a" />
+                <ActivityIndicator color="#525b66" />
               </View>
             ) : memo ? (
               <View style={detailLayoutStyles.body}>
@@ -574,7 +584,7 @@ export const MemoDetailModal = ({
                     onAiRequest={isEditing ? editor.requestSelectionAi : undefined}
                     onChange={isEditing ? editor.persistDraft : undefined}
                     onImagePreview={isEditing ? undefined : onImagePreview}
-                    onVideoPreview={isEditing ? undefined : onVideoPreview}
+                    onVideoPreview={onVideoPreview}
                     previewImageLabel={getMobileCatalog(resolvedLocale).editor.previewImage}
                     onDoublePress={isEditing || locksRichTextEdit || memo.isDeleted ? undefined : async (targetJson) => {
                       beginEditorStartup();
@@ -587,6 +597,7 @@ export const MemoDetailModal = ({
                     tapToEdit={Boolean(tapBodyToEditEnabled) && !isEditing && !locksRichTextEdit && !memo.isDeleted}
                     onImageExportEvent={imageExport.handleImageExportEvent}
                     onLoadResource={isEditing ? editor.loadEditorResource : loadViewerResource}
+                    onLoadVideoThumbnail={isEditing ? editor.loadVideoThumbnail : loadViewerVideoThumbnail}
                     onPickImage={isEditing ? editor.pickAndUploadImage : undefined}
                     onRecordAudio={isEditing ? editor.recordAndUploadAudio : undefined}
                     onReady={async () => {
@@ -612,8 +623,14 @@ export const MemoDetailModal = ({
                   </View>
                 )}
                 {!viewerReady && !(isStructuredTable && !isEditing && parseTableDocument(memo.contentMarkdown)) ? (
-                  <View pointerEvents="none" style={detailLayoutStyles.viewerLoading}>
-                    <ActivityIndicator color="#0f172a" />
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      detailLayoutStyles.viewerLoading,
+                      resolvedTheme === "dark" && detailLayoutStyles.viewerLoadingDark,
+                    ]}
+                  >
+                    <ActivityIndicator color="#525b66" />
                   </View>
                 ) : null}
               </View>
@@ -632,6 +649,17 @@ export const MemoDetailModal = ({
                 }}
                 style={[styles.detailEditFab, { bottom: editFabBottom }]}
               >
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 24, overflow: "hidden" }]}>
+                  <Svg height="100%" viewBox="0 0 48 48" width="100%">
+                    <Defs>
+                      <LinearGradient id="detailEditFabGrad" x1="0%" x2="100%" y1="0%" y2="100%">
+                        <Stop offset="0%" stopColor="#36d98e" />
+                        <Stop offset="100%" stopColor="#12c578" />
+                      </LinearGradient>
+                    </Defs>
+                    <Circle cx="24" cy="24" fill="url(#detailEditFabGrad)" r="24" />
+                  </Svg>
+                </View>
                 <Pencil color="#ffffff" size={20} />
               </Pressable>
             ) : null}
@@ -761,14 +789,35 @@ export const MemoDetailModal = ({
                   }}
                 />
               ) : null}
-              <Pressable
-                accessibilityLabel={getMobileCatalog(resolvedLocale).mobile.memoDetail.closeImagePreview}
-                accessibilityRole="button"
-                onPress={() => setImagePreview(null)}
-                style={resourceImageStyles.previewClose}
-              >
-                <X color="#ffffff" size={24} />
-              </Pressable>
+              <View style={[resourceImageStyles.previewTopActions, { top: Math.max(safeAreaInsets.top + 12, 24) }]}>
+                {imagePreview && getMobileImageTarget(
+                  (imagePreview.images[imagePreview.index] ?? imagePreview).source,
+                  (imagePreview.images[imagePreview.index] ?? imagePreview).alt,
+                ) ? (
+                  <Pressable
+                    accessibilityLabel={getMobileCatalog(resolvedLocale).mobile.memoDetail.imageActionsHint}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      const activeItem = imagePreview.images[imagePreview.index] ?? imagePreview;
+                      const target = getMobileImageTarget(activeItem.source, activeItem.alt);
+                      if (target) {
+                        setResourceTarget(imagePreview.diagramImage ? { ...target, diagramImage: true } : target);
+                      }
+                    }}
+                    style={resourceImageStyles.previewActionButton}
+                  >
+                    <MoreHorizontal color="#ffffff" size={22} />
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  accessibilityLabel={getMobileCatalog(resolvedLocale).mobile.memoDetail.closeImagePreview}
+                  accessibilityRole="button"
+                  onPress={() => setImagePreview(null)}
+                  style={resourceImageStyles.previewClose}
+                >
+                  <X color="#ffffff" size={24} />
+                </Pressable>
+              </View>
             </View>
           </Modal>
           <MobileVideoPlayerModal
@@ -876,7 +925,7 @@ const baseDetailLayoutStyles = StyleSheet.create({
     minWidth: 0,
   },
   headerTitle: {
-    color: "#0f172a",
+    color: "#2a3037",
     fontSize: 14,
     fontWeight: "600",
   },
@@ -886,7 +935,7 @@ const baseDetailLayoutStyles = StyleSheet.create({
     minHeight: 0,
   },
   viewerDark: {
-    backgroundColor: "#0f172a",
+    backgroundColor: "#121315",
   },
   viewerLoading: {
     ...StyleSheet.absoluteFill,
@@ -894,5 +943,8 @@ const baseDetailLayoutStyles = StyleSheet.create({
     backgroundColor: "rgba(248,250,252,0.72)",
     justifyContent: "center",
     top: 120,
+  },
+  viewerLoadingDark: {
+    backgroundColor: "rgba(18,19,21,0.72)",
   },
 });

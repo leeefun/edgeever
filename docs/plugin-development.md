@@ -21,6 +21,7 @@ EdgeEver supports **client plugins (JavaScript)** and **code-free themes (declar
   - [7. Events (`PluginEventMap`)](#7-events-plugineventmap)
   - [8. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)](#8-standard-error-codes-plugin_api_error_codes)
   - [9. Local AI Agent Session Scanning (`agentSessions`)](#9-local-ai-agent-session-scanning-agentsessions)
+  - [10. Execution Progress & Logging (`ui.withProgress` + `logger`)](#10-execution-progress--logging-uiwithprogress--logger)
 - [Code-Free Themes (Theme Manifest)](#code-free-themes-theme-manifest)
 - [Packaging, Distribution & Local Testing](#packaging-distribution--local-testing)
 
@@ -66,7 +67,8 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 | **`context.templates`** | `templates:read/write` | `list`, `create`, `update`, `delete`, `use` | `create` takes content or `noteId`; `use(templateId, notebookId)` creates a note |
 | **`context.resources`** | `resources:read/write` | `list`, `read`, `upload`, `update`, `rename`, `delete` | 100 MiB file limit; `update` requires `expectedContentHash` |
 | **`context.editor`** | `editor:read/write`, `ui:embeds` | `getSelection`, `replaceSelection`, `insertAtCursor`, `getDocument`, `editMarkdown`, `insertEmbed`, `embeds.register` | Live edits preserve unsaved drafts; `insertEmbed` **requires `resourceId`**, optional `previewResourceId`, `data` ≤ 64 KiB, serialized as `edgeever-plugin-embed` |
-| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `sidebar.{registerItem,registerView,openView,closeView}`, `notifications`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}` | `openNote(id, { search?, exitSidebarView? })` reveals matches (stays in any active plugin sidebar view by default; pass `exitSidebarView: true` to return to notebooks); `openNotebook(id)` / `openTag(tag)` (strips `#`) jump to views; combine `sidebar.registerItem` / `sidebar.registerView` + `panels` to build opt-in custom sidebars and workbenches/dashboards (see Section 4; `panels` **require `purpose`**: `"workflow" \| "dashboard" \| "preview" \| "onboarding"`, custom settings pages forbidden, `presentation`: `"dialog" \| "fullscreen" \| "workspace"`); use `shell.set()` for host header/toolbar/empty, `beforeClose()` returns `boolean` or confirm dialog spec; `theme.get()` is read-only (no permission); `window` see Section 5 |
+| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `withProgress`, `openNote`, `openNotebook`, `openTag`, `sidebar.{registerItem,registerView,openView,closeView}`, `notifications`, `theme.get`, `window.{getCapabilities,setMaterial}`, `panels.{register,open}` | `withProgress(options, task)` renders a host-managed non-blocking progress card with optional cancellation (no extra permission; see Section 10); `openNote(id, { search?, exitSidebarView? })` reveals matches (stays in any active plugin sidebar view by default; pass `exitSidebarView: true` to return to notebooks); `openNotebook(id)` / `openTag(tag)` (strips `#`) jump to views; combine `sidebar.registerItem` / `sidebar.registerView` + `panels` to build opt-in custom sidebars and workbenches/dashboards (see Section 4; `panels` **require `purpose`**: `"workflow" \| "dashboard" \| "preview" \| "onboarding"`, custom settings pages forbidden, `presentation`: `"dialog" \| "fullscreen" \| "workspace"`); use `shell.set()` for host header/toolbar/empty, `beforeClose()` returns `boolean` or confirm dialog spec; `theme.get()` is read-only (no permission); `window` see Section 5 |
+| **`context.logger`** | *(None)* | `debug`, `info`, `warn`, `error` | Writes device-local plugin logs (up to 300 entries per plugin, automatic secret redaction and `Error` stack/code extraction; viewable and copyable in Plugin Details → Logs; see Section 10) |
 | **`context.commands`** | `ui:commands` | `register` | `listed?: boolean` (marketplace card) and `menu?: boolean` (toolbar menu) default to `true` |
 | **`context.settings`** | *(None)* | `get`, `set`, `remove` | Current plugin's host-rendered settings; `get(key)` takes **no type parameter** and returns `Promise<string \| number \| boolean \| null>`; device-local (not synced) |
 | **`context.storage`** | `storage` | `get<T>`, `set`, `remove` | Device-local KV store isolated per workspace + plugin ID |
@@ -75,11 +77,13 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 | **`context.schedules`** | `schedules` | `upsert`, `list`, `remove` | **Desktop only**; idempotent per `key`, runs while app is open, `missedRunPolicy`: `"run-once" \| "skip"` |
 | **`context.events`** | *(None)* | `on(event, handler)` | Subscribe to workspace, settings, and theme events (see Section 7) |
 | **`context.ai`** | `ai:generate` | `status`, `generate`, `transcribeResource`, `transcribeMedia` | Host owns credentials; on Desktop in Local Agent (ACP) mode, routes to the selected local ACP agent (serialized, one-shot, text-only, no note MCP or tool permissions, no silent fallback to built-in models); `transcribeMedia` accepts standalone audio/video `Blob`/`File` |
-| **`context.agentSessions`** | `agent-sessions:read` | `listSources`, `scan` | **Desktop only**; read-only scan of supported local AI agent histories (`claude-code`, `codex`, `antigravity`) with incremental `since` filtering, host-side secret redaction, symlink escape checks, and size/count bounds; throws `HOST_UPGRADE_REQUIRED` on older desktop hosts |
+| **`context.agentSessions`** | `agent-sessions:read` | `listSources`, `scan` | **Desktop only**; read-only scan of supported local AI agent histories (`claude-code`, `codex`, `antigravity`, `hermes-agent`, `workbuddy`, `deepseek-harness`) with incremental `since` filtering, host-side secret redaction, symlink escape checks, and size/count bounds; throws `HOST_UPGRADE_REQUIRED` on older desktop hosts |
 
 ### 3. Host-Rendered Settings (`settings` Schema)
 
 - Field types: `text`, `secret` (encrypted locally, never echoed, `default` forbidden), `number` (`min`/`max`/`step`), `boolean`, `select` (1–100 options).
+- Optional parent setting groups: declare `settings.groups: [{ id, label, description?, locales? }]` to render related consecutive fields as sub-items under one parent setting row (bound automatically via matching dot-namespace prefix such as `sources.*`, or explicitly via `field.group`).
+- Optional host-managed field icons: declare `field.icon` using an allowlisted token from `PLUGIN_SETTING_ICONS` (such as `"agent:claude-code"`, `"agent:codex"`, `"agent:antigravity"`); unknown valid tokens are ignored gracefully for cross-version compatibility.
 - Any field supports `locales` (localized copy) and read-only `list: { title?, actionLabel?, items }` (1–100 items shown in a host popover).
 - Host owns layout and styling; custom HTML/CSS properties are stripped.
 
@@ -214,6 +218,9 @@ Desktop only; requires the `agent-sessions:read` permission (recommended with `"
   - `claude-code`: `~/.claude/projects/*/*.jsonl` (honors `CLAUDE_CONFIG_DIR`), skipping `subagents/`, `agent-*`, sidechain, and meta entries.
   - `codex`: `~/.codex/sessions` and `archived_sessions` (honors `CODEX_HOME`), reading both `.jsonl` and `.jsonl.zst` archives, skipping developer prompts, and preferring final answers.
   - `antigravity`: `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl`, extracting user inputs and non-empty planner responses.
+  - `hermes-agent`: `~/.hermes/state.db` and `~/.hermes/profiles/*/state.db` (honors `HERMES_HOME`), opened read-only via SQLite while skipping archived sessions, inactive rewound messages, and internal background-review harness turns.
+  - `workbuddy`: `~/.workbuddy-ai/projects` and `~/.workbuddy/projects` JSONL sessions (honors `WORKBUDDY_HOME`), stripping `<system-reminder>` context blocks, unwrapping `<user_query>`, and skipping ACP connectivity probes.
+  - `deepseek-harness`: `~/.dsh/sessions` (honors `DSH_HOME`), selecting the highest canonical generation `session[.vN].jsonl[.zstd]` per session directory (decoding concatenated multi-frame Zstandard streams) and skipping subagent sessions and synthetic injected messages.
 - **Discovery & incremental scanning**:
   - `await context.agentSessions.listSources()` returns `{ source, available, rootPath, sessionCount, latestUpdatedAt }` per source (fast metadata inspection without parsing transcripts).
   - `await context.agentSessions.scan(input?)` returns `{ scannedAt, sessions, skippedCount, truncated, warnings }`; accepts `sources`, `since` (ISO-8601 watermark returning only newer sessions/messages), and bounds `maxSessions` (default 40, max 200), `maxMessagesPerSession` (default 40, max 200), `maxCharsPerMessage` (default 2000, max 8000), and `maxTotalChars` (default 120000, max 500000). Most recently updated sessions are prioritized first.
@@ -226,6 +233,32 @@ const { scannedAt, sessions } = await context.agentSessions.scan({
   since: lastSyncedAt,
   maxSessions: 40,
 });
+```
+
+### 10. Execution Progress & Logging (`ui.withProgress` + `logger`)
+
+- **Host default fallback**: Running commands share live state across the plugin detail view and toolbar menu with spinner feedback. Any command running longer than 600ms without calling `withProgress` automatically surfaces a subtle bottom-right progress card, and failures include a direct "View logs" shortcut.
+- **Structured progress & cancellation (`context.ui.withProgress`)**: Requires no extra permission (max 3 concurrent explicit progress tasks per plugin) and cleans up automatically when the returned Promise settles or the plugin deactivates. `progress.report({ message?, percent? })` supports both indeterminate messages and determinate `0–100` bars; `cancellable: true` exposes a Cancel button wired to the `AbortSignal` passed to your task (compatible directly with `context.ai.generate`, `transcribeMedia`, and `network.fetch`).
+- **Structured logs & error details (`context.logger`)**: Requires no extra permission and provides `debug`, `info`, `warn`, and `error(message, detail?)`. Passing an `Error` instance (or an object containing an `error` field) automatically extracts error name, `code`, `stack`, and `cause` chains with built-in secret redaction. The host also records activation, command lifecycle, progress steps, and uncaught errors automatically. Logs stay device-local in IndexedDB (capped at 300 entries per plugin) and are inspectable/copyable under **Plugin Details → Logs**.
+- **Progressive enhancement**: Guard with `context.ui.withProgress ? ... : ...` and `context.logger?.info(...)` to stay compatible with older EdgeEver hosts.
+
+```ts
+await context.ui.withProgress(
+  { title: "Scan & consolidate", message: "Preparing…", cancellable: true },
+  async (progress, signal) => {
+    context.logger.info("Starting scan", { trigger: "manual" });
+    progress.report({ message: "Scanning sessions…", percent: 25 });
+    const scan = await context.agentSessions.scan({ maxSessions: 40 });
+    if (signal.aborted) return;
+    progress.report({ message: `Summarizing ${scan.sessions.length} sessions…`, percent: 70 });
+    try {
+      await context.ai.generate({ system: "...", prompt: "...", signal });
+    } catch (error) {
+      context.logger.error("AI consolidation failed", { sessionCount: scan.sessions.length, error });
+      throw error;
+    }
+  },
+);
 ```
 
 ---

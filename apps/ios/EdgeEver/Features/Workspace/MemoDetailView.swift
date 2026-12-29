@@ -48,6 +48,7 @@ struct MemoDetailView: View {
     @State private var showNoteIdCopied = false
     @State private var showAiAssistant = false
     @State private var showNotebookPicker = false
+    @State private var showTagPicker = false
     @State private var resourceTarget: ResourceTarget?
     @State private var videoPreviewTarget: ResourceTarget?
     @State private var imagePreview: (source: String, alt: String)?
@@ -180,10 +181,37 @@ struct MemoDetailView: View {
                     )
                 },
                 onSave: {
+                    let fileURL = currentPayload.url
                     imageFontRecoveryId = nil
                     imageExportPreviewPayload = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                        imageExportDocumentPayload = MemoImageExportDocumentPayload(url: currentPayload.url)
+                    Task { @MainActor in
+                        do {
+                            try await PhotoLibrarySaver.saveMedia(at: fileURL, kind: .photo)
+                            imageExportMessage = MemoImageExportMessage(
+                                title: env.preferences.t("已保存到相册", en: "Saved to Photos", ja: "写真に保存しました", pl: "Zapisano w Zdjęciach"),
+                                message: env.preferences.t(
+                                    "图片已保存到系统相册。",
+                                    en: "The image has been saved to your Photos library.",
+                                    ja: "画像を写真ライブラリに保存しました。",
+                                    pl: "Obraz został zapisany w bibliotece Zdjęcia."
+                                )
+                            )
+                        } catch PhotoLibrarySaveError.permissionDenied {
+                            imageExportMessage = MemoImageExportMessage(
+                                title: env.preferences.t("无法保存到相册", en: "Photos access denied", ja: "写真へのアクセスが必要です", pl: "Brak dostępu do Zdjęć"),
+                                message: env.preferences.t(
+                                    "请在「设置 > 隐私与安全性 > 照片」中允许 EdgeEver 添加照片。",
+                                    en: "Allow EdgeEver to add photos in Settings > Privacy & Security > Photos.",
+                                    ja: "「設定 > プライバシーとセキュリティ > 写真」で EdgeEver に写真の追加を許可してください。",
+                                    pl: "Zezwól EdgeEver na dodawanie zdjęć w Ustawienia > Prywatność i ochrona > Zdjęcia."
+                                )
+                            )
+                        } catch {
+                            imageExportMessage = MemoImageExportMessage(
+                                title: env.preferences.t("保存失败", en: "Save failed", pl: "Nie udało się zapisać"),
+                                message: error.localizedDescription
+                            )
+                        }
                     }
                 },
                 onShare: {
@@ -250,6 +278,15 @@ struct MemoDetailView: View {
                 showNotebookPicker = false
                 guard let memo else { return }
                 Task { await moveMemoToNotebook(memo, notebookId: notebookId) }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showTagPicker) {
+            MemoTagPickerSheet(
+                selectedTags: memo?.tags ?? []
+            ) { tags in
+                guard let memo else { return }
+                Task { await updateMemoTags(memo, tags: tags) }
             }
             .presentationDetents([.medium, .large])
         }
@@ -415,6 +452,7 @@ struct MemoDetailView: View {
             searchMatchCount = 0
             searchMatchIndex = 0
             showNotebookPicker = false
+            showTagPicker = false
             load()
             refreshSyncStatus()
         }
@@ -431,7 +469,7 @@ struct MemoDetailView: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(AppTheme.slate)
-                    .frame(width: 32, height: 32)
+                    .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -440,30 +478,32 @@ struct MemoDetailView: View {
 
             if titleCollapsed && !searchOpen, let memo {
                 collapsedHeaderTitle(memo)
-                    .padding(.leading, 8)
+                    .padding(.leading, 4)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
             }
 
-            HStack(spacing: 2) {
-                Button {
-                    handleSyncStatusPress()
-                } label: {
-                    Text(syncLabel)
-                        .font(.system(size: 11, weight: syncStatus == .conflict || syncStatus == .error ? .bold : .medium))
-                        .foregroundStyle(syncStatus.foreground)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(syncStatus.background)
-                        .clipShape(Capsule())
-                        .lineLimit(1)
-                        .frame(maxWidth: 88)
+            HStack(spacing: 0) {
+                if !(titleCollapsed && syncStatus == .synced) {
+                    Button {
+                        handleSyncStatusPress()
+                    } label: {
+                        Text(syncLabel)
+                            .font(.system(size: 11, weight: syncStatus == .conflict || syncStatus == .error ? .bold : .medium))
+                            .foregroundStyle(syncStatus.foreground)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(syncStatus.background)
+                            .clipShape(Capsule())
+                            .lineLimit(1)
+                            .frame(maxWidth: 88)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!syncStatus.isInteractive || memo == nil)
+                    .accessibilityLabel(syncLabel)
+                    .accessibilityIdentifier(DetailMemoChrome.syncStatus)
                 }
-                .buttonStyle(.plain)
-                .disabled(!syncStatus.isInteractive || memo == nil)
-                .accessibilityLabel(syncLabel)
-                .accessibilityIdentifier(DetailMemoChrome.syncStatus)
 
                 if let memo, !memo.isDeleted {
                     headerIconButton(
@@ -513,7 +553,7 @@ struct MemoDetailView: View {
             }
             .accessibilityIdentifier(DetailMemoChrome.header)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 6)
         .frame(minHeight: 48)
         .background(AppTheme.card)
         .overlay(alignment: .bottom) {
@@ -532,7 +572,7 @@ struct MemoDetailView: View {
             Image(systemName: systemImage)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(AppTheme.slate)
-                .frame(width: 32, height: 32)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -576,22 +616,7 @@ struct MemoDetailView: View {
                     HStack(spacing: 8) {
                         notebookAffiliationControl(memo)
 
-                        HStack(spacing: 8) {
-                            Image(systemName: "tag")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(AppTheme.secondary)
-                            Text(
-                                memo.tags.isEmpty
-                                    ? env.preferences.t("添加标签，用逗号分隔", en: "Add tags, comma separated", pl: "Dodaj tagi, oddzielone przecinkami")
-                                    : memo.tags.joined(separator: ", ")
-                            )
-                            .font(.system(size: 12))
-                            .foregroundStyle(memo.tags.isEmpty ? AppTheme.muted : AppTheme.secondary)
-                            .lineLimit(1)
-                            .textSelection(.enabled)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier(DetailMemoChrome.tags)
+                        tagsAffiliationControl(memo)
                     }
                     .frame(minHeight: 32)
                     .padding(.top, 6)
@@ -634,7 +659,8 @@ struct MemoDetailView: View {
                         } label: {
                             Image(systemName: "chevron.up")
                                 .font(.system(size: 12, weight: .bold))
-                                .frame(width: 28, height: 28)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .disabled(searchMatchCount == 0)
@@ -646,7 +672,8 @@ struct MemoDetailView: View {
                         } label: {
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 12, weight: .bold))
-                                .frame(width: 28, height: 28)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .disabled(searchMatchCount == 0)
@@ -657,11 +684,15 @@ struct MemoDetailView: View {
                             Image(systemName: "xmark")
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundStyle(AppTheme.title)
-                                .frame(width: 28, height: 28)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(env.preferences.t("关闭搜索", en: "Close search", pl: "Zamknij wyszukiwanie"))
                     }
-                    .padding(10)
+                    .padding(.leading, 10)
+                    .padding(.trailing, 2)
+                    .frame(minHeight: 44)
                     .background(AppTheme.background)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(
@@ -810,6 +841,50 @@ struct MemoDetailView: View {
             .accessibilityLabel(env.preferences.t("所在笔记本", en: "Notebook", pl: "Notatnik"))
             .accessibilityHint(env.preferences.t("更改笔记所属笔记本", en: "Change the notebook for this note", pl: "Zmień notatnik tej notatki"))
             .accessibilityIdentifier(DetailMemoChrome.notebook)
+        }
+    }
+
+    @ViewBuilder
+    private func tagsAffiliationControl(_ memo: MemoDetail) -> some View {
+        if memo.isDeleted {
+            if !memo.tags.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "tag")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppTheme.secondary)
+                    Text(memo.tags.map { "#\($0)" }.joined(separator: ", "))
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppTheme.secondary)
+                        .lineLimit(1)
+                        .textSelection(.enabled)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier(DetailMemoChrome.tags)
+            }
+        } else {
+            Button {
+                showTagPicker = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "tag")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppTheme.secondary)
+                    Text(
+                        memo.tags.isEmpty
+                            ? env.preferences.t("添加标签", en: "Add tags", pl: "Dodaj tagi")
+                            : memo.tags.map { "#\($0)" }.joined(separator: ", ")
+                    )
+                    .font(.system(size: 12))
+                    .foregroundStyle(memo.tags.isEmpty ? AppTheme.muted : AppTheme.secondary)
+                    .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(env.preferences.t("笔记标签", en: "Tags", pl: "Tagi"))
+            .accessibilityHint(env.preferences.t("编辑笔记标签", en: "Edit tags for this note", pl: "Edytuj tagi tej notatki"))
+            .accessibilityIdentifier(DetailMemoChrome.tags)
         }
     }
 

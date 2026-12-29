@@ -1,49 +1,73 @@
 {
-  "version": "2.71.0",
+  "version": "2.77.0",
   "changes": {
     "en-US": [
-      "Add default notebook setting for new structured table row notes so clicking a row title creates the linked note directly in the chosen notebook (requires database migration 0124). Thanks to @sivdead (#1167).",
-      "Add client-local PDF text extraction and audio attachment reading/transcription to the built-in AI assistant, and support audio attachment reading in MCP.",
-      "Fix desktop file association creating duplicate notes when reopening the same local Markdown file, reusing the existing note and prompting when the file has changed.",
-      "Add custom plugin sidebar views and an activity bar to the plugin system so plugins can provide dedicated panels in the workspace sidebar.",
-      "Add a read-only desktop AI agent session scanning API (context.agentSessions) so authorized plugins can safely inspect local coding assistant sessions.",
-      "List EdgeEver AI Memory (v0.2.0) in the official plugin marketplace to scan local AI coding sessions and maintain User Profile and Long-Term Memory notes.",
-      "Save exported note images and downloaded attachments directly to Download/EdgeEver via MediaStore on Android.",
-      "Fix mid-word English line wrapping on the poster canvas and adjust demo poster text layout and template previews to prevent overlap."
+      "Edit text attachments directly in the web app and preview, rename, or download files from the attachments pane. Thanks to @wzdnzd (#1259, #1280).",
+      "Add a persisted show/hide toggle for the desktop editor formatting toolbar, kept accessible even under reading protection. Thanks to @iceyy-y (#1281).",
+      "Index local desktop memo search with SQLite FTS5 trigram and bigrams to speed up search and eliminate typing lag on larger libraries.",
+      "Expose note and notebook share actions consistently across mobile and narrow-screen web layouts. Thanks to @wzdnzd (#1256).",
+      "Serve public shared note raw links directly with canonical Markdown output. Thanks to @wzdnzd (#1258).",
+      "Refine the Account & Security settings layout and login device management, render a charcoal initials fallback avatar when no avatar image is set, and remove the redundant GitHub shortcut from the editor header.",
+      "Refine the mobile and iOS image nine-grid gallery layout and remove viewer corner action buttons for cleaner viewing.",
+      "Retry transient protected image load failures on mobile and preserve original MIME types and filenames for Android uploads.",
+      "Fix WeChat chat archive imports so bare [图片] placeholders and leading-dot media lines bind attachments reliably.",
+      "Preserve visible code blocks inside open Shadow DOM components during Web Clipper full-page captures. Thanks to @sivdead (#1276).",
+      "Follow the moved note to its destination notebook when changing notebooks inside a notebook-filtered view so the editor does not jump away or turn blank. Thanks to @iceyy-y (#1274).",
+      "Register Paste as Plain Text in the macOS application Edit menu so the ⌥⇧⌘V shortcut works reliably. Thanks to @iceyy-y (#1268).",
+      "Automatically recover once from stale lazy-loaded frontend chunk errors after new Web deployments. Thanks to @wzdnzd (#1257).",
+      "Avoid regenerating poster template preview thumbnails when unrelated workspace dependencies change. Thanks to @wzdnzd (#1254)."
     ],
     "zh-CN": [
-      "多维表格支持为新行笔记设置默认笔记本，点击行标题创建独立笔记时将自动保存到指定笔记本（需先应用数据库迁移 0124）。感谢 @sivdead（#1167）。",
-      "内置 AI 助手新增客户端本地 PDF 文本提取与音频附件读取/转写能力，MCP 新增音频附件读取支持。",
-      "修复桌面端通过文件关联重复打开同一个本地 Markdown 文档时会反复创建重复笔记的问题，改为复用已有笔记并在文件内容变化时提示确认。",
-      "插件系统新增自定义侧边栏视图与活动栏切换能力，支持插件在工作区左侧提供独立的交互面板。",
-      "桌面端插件 API 新增只读的本机 AI Agent 会话扫描能力（context.agentSessions），供授权插件安全读取常见编程助手的历史会话。",
-      "官方插件市场上架「EdgeEver AI 记忆（v0.2.0）」插件，支持定时扫描本机 AI 编程助手会话并维护用户画像与长期记忆笔记。",
-      "Android 端导出笔记图片与下载附件现支持通过系统 MediaStore 直接保存到 Download/EdgeEver 目录。",
-      "修复海报画布中英文单词在词中被截断换行的问题，并优化示例海报与模板预览的文字排布避免重叠。"
+      "支持在 Web 端直接在线编辑文本附件，并在附件面板新增文件预览、重命名与下载操作。感谢 @wzdnzd（#1259、#1280）。",
+      "Web 与桌面端新增可持久化的编辑器顶部格式化工具栏显示/隐藏开关，阅读保护模式下也可正常切换。感谢 @iceyy-y（#1281）。",
+      "桌面端本地搜索接入 SQLite FTS5（trigram 与 bigram）索引，显著提升大量笔记下的搜索速度并消除输入卡顿。",
+      "在移动端及窄屏 Web 布局下的笔记卡片、更多操作面板与笔记本抽屉补齐分享入口。感谢 @wzdnzd（#1256）。",
+      "修复公开分享笔记的纯文本（Raw）直链访问，直接返回规范的 Markdown 原始内容。感谢 @wzdnzd（#1258）。",
+      "优化账号与安全设置页面布局及登录设备管理，未设置头像时默认展示炭灰首字母头像，并移除编辑器顶部栏冗余的 GitHub 快捷入口。",
+      "优化 Android 与 iOS 端图片九宫格排版样式，并精简图片查看器角落按钮，带来更沉浸的浏览体验。",
+      "为移动端受保护图片加载增加自动重试，并修复 Android 端上传图片时保留原始 MIME 类型与文件名的问题。",
+      "修复微信聊天记录导入时纯 [图片] 占位符及前导点媒体行无法正确绑定附件的问题。",
+      "修复网页剪藏扩展整页剪藏时丢失开放 Shadow DOM 内可见代码块的问题。感谢 @sivdead（#1276）。",
+      "修复在笔记本筛选视图下修改当前笔记所属笔记本后自动跟随至目标笔记本，避免编辑区跳走或变空白的问题。感谢 @iceyy-y（#1274）。",
+      "在 macOS 桌面端应用「编辑」菜单中注册「粘贴为纯文本」，修复 ⌥⇧⌘V 快捷键无响应的问题。感谢 @iceyy-y（#1268）。",
+      "Web 应用更新部署后遇到旧版懒加载脚本分片失效时自动单次刷新恢复。感谢 @wzdnzd（#1257）。",
+      "缩小海报缩略图构建哈希范围，避免无关依赖变动触发海报缩略图重复重建。感谢 @wzdnzd（#1254）。"
     ],
     "ja": [
-      "構造化テーブルで行ノートを新規作成する際のデフォルトノートブック設定に対応しました（データベース移行 0124 が必要です）。@sivdead さんに感謝します（#1167）。",
-      "内蔵 AI アシスタントにクライアント側での PDF テキスト抽出および音声添付ファイルの読み取り・文字起こし機能を追加し、MCP でも音声添付ファイルの読み取りに対応しました。",
-      "デスクトップのファイル関連付けから同じローカル Markdown ファイルを再度開いた際にノートが重複作成される問題を修正し、既存ノートを再利用してファイル変更時に確認ダイアログを表示するようにしました。",
-      "プラグインシステムにカスタムサイドバービューとアクティビティバーを追加し、プラグインがワークスペースのサイドバーに専用パネルを提供できるようにしました。",
-      "デスクトップ版プラグイン API に読み取り専用のローカル AI エージェントセッションスキャン機能（context.agentSessions）を追加しました。",
-      "公式プラグインマーケットプレイスに「EdgeEver AI Memory（v0.2.0）」を追加し、ローカル AI セッションからユーザープロフィールと長期記憶ノートを維持できるようにしました。",
-      "Android でエクスポートしたノート画像や添付ファイルを MediaStore 経由で Download/EdgeEver フォルダへ直接保存できるようになりました。",
-      "ポスターキャンバスで英単語が途中で改行される不具合を修正し、デモポスターおよびテンプレートプレビューの文字重なりを解消しました。"
+      "Web アプリでテキスト添付ファイルを直接編集できるようになり、添付ファイルパネルにプレビュー・名前変更・ダウンロード操作を追加しました。@wzdnzd に感謝します（#1259、#1280）。",
+      "デスクトップ向けエディタの書式ツールバーに状態を保存できる表示/非表示トグルを追加し、閲覧保護モード中でも切り替え可能にしました。@iceyy-y に感謝します（#1281）。",
+      "デスクトップのローカルノート検索に SQLite FTS5（トライグラム/バイグラム）インデックスを導入し、ノート数が多い環境での検索速度を大幅に改善しました。",
+      "モバイルおよび狭幅画面の Web レイアウトでも、ノートやノートブックの共有アクションを一貫して利用できるようになりました。@wzdnzd に感謝します（#1256）。",
+      "公開共有ノートの Raw リンクから正規の Markdown 原文を直接返すように修正しました。@wzdnzd に感謝します（#1258）。",
+      "アカウント・セキュリティ設定のレイアウトとログイン端末管理を改善し、アバター未設定時にチャコール調のイニシャルアバターを表示するようにしました。またエディタヘッダーの冗長な GitHub ショートカットを削除しました。",
+      "モバイルおよび iOS の画像9マスギャラリー表示を改善し、画像ビューア隅の操作ボタンを整理しました。",
+      "モバイルでの保護画像読み込み失敗時の自動リトライを追加し、Android アップロード時に元の MIME タイプとファイル名を保持するよう修正しました。",
+      "WeChat チャット履歴インポートで、単独の画像プレースホルダーや先頭ドット付きメディア行の添付ファイル紐付けを修正しました。",
+      "Web Clipper のページ全体クリップで、オープンな Shadow DOM 内の可視コードブロックが保持されるよう修正しました。@sivdead に感謝します（#1276）。",
+      "ノートブック絞り込み表示中にノートの移動先を変更した際、移動先ノートブックへ追従してエディタが空白になったり別のノートへ飛んだりしないよう修正しました。@iceyy-y に感謝します（#1274）。",
+      "macOS アプリの編集メニューに「ペーストしてスタイルを合わせる」を登録し、⌥⇧⌘V ショートカットが正常に動作するよう修正しました。@iceyy-y に感謝します（#1268）。",
+      "Web デプロイ後に古い遅延読み込みチャンクの取得に失敗した場合、一度だけ自動リロードして復旧するよう改善しました。@wzdnzd に感謝します（#1257）。",
+      "無関係な依存関係の変更でポスターサムネイルが再生成されないようビルドハッシュの範囲を最適化しました。@wzdnzd に感謝します（#1254）。"
     ]
   },
   "appStoreChanges": {
     "en-US": [
-      "Support default notebook settings for structured table row notes and sync updated shared models and localizations.",
-      "Sync built-in AI assistant PDF/audio attachment capabilities and poster text layout improvements across shared packages."
+      "Refine the image nine-grid gallery layout and remove viewer corner actions for cleaner browsing.",
+      "Automatically retry transient protected image load failures for smoother note viewing.",
+      "Fix WeChat chat archive imports so bare image placeholders and leading-dot media lines bind attachments reliably.",
+      "Improve public note raw link access and mobile sharing consistency."
     ],
     "zh-CN": [
-      "同步支持多维表格新行笔记默认笔记本相关数据结构，并更新共享模块与多语言文案。",
-      "同步内置 AI 助手附件读取能力及海报排版相关的共享模块更新与稳定性改进。"
+      "优化图片九宫格排版样式，并精简图片查看器角落按钮，带来更沉浸的浏览体验。",
+      "为受保护图片加载增加自动重试，提升弱网环境下的笔记浏览稳定性。",
+      "修复微信聊天记录导入时纯图片占位符及前导点媒体行无法正确绑定附件的问题。",
+      "优化公开分享笔记的纯文本直链访问与移动端分享体验。"
     ],
     "ja": [
-      "構造化テーブルの行ノート用デフォルトノートブック設定に対応するデータモデルおよび多言語文言を更新しました。",
-      "内蔵 AI アシスタントの添付ファイル読み取り機能およびポスター描画に関する共有パッケージの更新と安定性改善を反映しました。"
+      "画像の9マスギャラリー表示を改善し、ビューア隅の操作ボタンを整理してより見やすくしました。",
+      "保護された画像の読み込みに失敗した際の自動リトライに対応し、閲覧時の安定性を向上しました。",
+      "WeChat チャット履歴のインポートで、画像プレースホルダーや先頭ドット付きメディア行の添付紐付けを修正しました。",
+      "公開ノートの Raw リンク直接配信およびモバイル共有体験を改善しました。"
     ]
   }
 }

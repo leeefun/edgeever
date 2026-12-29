@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import {
   getStartupNotebookTarget,
   type AuthUser,
+  type CloudInstanceInfo,
   type Notebook,
   type StartupNotebookPreference,
 } from "@edgeever/shared";
@@ -40,6 +41,7 @@ import {
 } from "@/lib/desktop-workspace-restore";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 import { createLocalDataScope } from "@/lib/local-mirror";
+import { resolveMemoNotebookViewSync } from "@/lib/memo-notebook-view-sync";
 import { isBrowserOnline } from "@/lib/network-status";
 import { isRendererRecoveryRequired } from "@/lib/renderer-recovery";
 import { createRepository } from "@/lib/repository";
@@ -92,12 +94,16 @@ const WeChatImportSetupNotice = lazyWithRetry(() =>
 export const WorkspaceApp = ({
   authRequired,
   demoMode,
+  allowExternalObjectStorage = true,
+  cloud = null,
   user,
   isLoggingOut,
   onLogout,
 }: {
   authRequired: boolean;
   demoMode: boolean;
+  allowExternalObjectStorage?: boolean;
+  cloud?: CloudInstanceInfo | null;
   user: AuthUser | null;
   isLoggingOut: boolean;
   onLogout: () => void;
@@ -133,7 +139,7 @@ export const WorkspaceApp = ({
     Boolean(window.edgeeverDesktop?.recoveredAfterAbnormalExit) || isRendererRecoveryRequired()
   );
   const [desktopWorkspaceRestore] = useState(() => (
-    !hasInitialUrlWorkspaceState && shouldRestoreDesktopWorkspace() && !isRendererRecoveryRequired()
+    !hasInitialUrlWorkspaceState && shouldRestoreDesktopWorkspace() && !rendererRecoveryMode
       ? readDesktopWorkspaceRestoreState(undefined, preferenceScope)
       : null
   ));
@@ -157,7 +163,7 @@ export const WorkspaceApp = ({
       : null
   ));
   const demoNotebookAutoSelectionHandledRef = useRef(
-    hasInitialUrlWorkspaceState || startupNotebookState.preference.mode !== "all"
+    !demoMode || hasInitialUrlWorkspaceState || startupNotebookState.preference.mode !== "all"
   );
   const [createdMemoEditId, setCreatedMemoEditId] = useState<string | null>(null);
   const pendingCreatedMemoIdRef = useRef<string | null>(null);
@@ -218,7 +224,6 @@ export const WorkspaceApp = ({
     localDataScope,
     demoMode,
     queryClient,
-    setAppNoticeDialog,
     t,
     onOpenWorkspacePluginPanel: () => {
       setRightView("plugin-panel");
@@ -428,6 +433,7 @@ export const WorkspaceApp = ({
 
   const queries = useWorkspaceQueries({
     authRequired,
+    demoMode,
     user,
     isLoggingOut,
     isOnline,
@@ -567,6 +573,24 @@ export const WorkspaceApp = ({
     deleteMemoMutation: mutations.deleteMemoMutation,
     t,
   });
+
+  const handleEditorMemoNotebookChanged = useCallback((memo: { id: string; notebookId: string }) => {
+    const sync = resolveMemoNotebookViewSync({
+      memoView,
+      selectedNotebookId: selection.selectedNotebookId,
+      selectedNotebookScopeIds: queries.selectedNotebookScopeIds,
+      search,
+      selectedTag,
+      memoId: memo.id,
+      notebookId: memo.notebookId,
+    });
+    if (!sync) return;
+    // Keep the edited note in the list and the editor while the destination
+    // notebook loads instead of letting selection reconciliation jump away.
+    pendingQuickSwitcherMemoIdRef.current = sync.memoId;
+    selection.setSelectedNotebookId(sync.notebookId);
+    selection.setSelectedMemoId(sync.memoId);
+  }, [memoView, pendingQuickSwitcherMemoIdRef, queries.selectedNotebookScopeIds, search, selectedTag, selection]);
 
   const nav = useWorkspaceNavigation({
     repository,
@@ -779,8 +803,8 @@ export const WorkspaceApp = ({
           sharedFileImportsInProgress={sharedFileImportsInProgress}
           wechatImportOverlayActive={wechatImportOverlayActive}
           visibleActivePane={visibleActivePane}
-          activePluginNotification={plugin.activePluginNotification}
-          onDismissPluginNotification={() => plugin.setActivePluginNotification(null)}
+          plugin={plugin}
+          onOpenPluginLogs={nav.handleOpenPluginLogs}
           pullToRefreshVisible={pullToRefresh.pullToRefreshVisible}
           pullToRefreshDistance={pullToRefresh.pullToRefreshDistance}
           isPullRefreshing={pullToRefresh.isPullRefreshing}
@@ -835,6 +859,7 @@ export const WorkspaceApp = ({
               pullToRefresh={pullToRefresh}
               authRequired={authRequired}
               user={user}
+              cloud={cloud}
               demoMode={demoMode}
               isLoggingOut={isLoggingOut}
               onLogout={onLogout}
@@ -913,6 +938,8 @@ export const WorkspaceApp = ({
               localDataScope={localDataScope}
               authRequired={authRequired}
               demoMode={demoMode}
+              allowExternalObjectStorage={allowExternalObjectStorage}
+              cloud={cloud}
               user={user}
               isLoggingOut={isLoggingOut}
               onLogout={onLogout}
@@ -948,6 +975,7 @@ export const WorkspaceApp = ({
               clearPendingCreatedMemo={clearPendingCreatedMemo}
               onMobileDefaultEditConsumed={handleMobileDefaultEditConsumed}
               onRegisterPendingEditorSave={registerPendingEditorSave}
+              onEditorMemoNotebookChanged={handleEditorMemoNotebookChanged}
             />
           </main>
         </div>
@@ -1034,9 +1062,16 @@ export const WorkspaceApp = ({
             }
             notebooks={queries.notebooks}
             selectedNotebookId={selection.selectedNotebookId}
+            userId={user?.id ?? null}
             onClose={() => setMobileNotebookPickerOpen(false)}
             onSelectAll={nav.handleSelectAllMemos}
             onSelect={nav.handleSelectNotebook}
+            onCreateNotebook={mutations.handleCreateNotebook}
+            onRenameNotebook={mutations.handleRenameNotebook}
+            onImportMarkdown={(notebookId) => runtime.noteImport.open("markdown", notebookId)}
+            onEditNotebookAppearance={setAppearanceNotebook}
+            onToggleAllNotes={mutations.handleToggleAllNotes}
+            onDeleteNotebook={mutations.handleDeleteNotebook}
           />
         )}
       </div>
